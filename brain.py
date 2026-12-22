@@ -32,7 +32,8 @@ Audience: {config.AUDIENCE}
 Theme for this slot ({slot}): {config.SLOT_THEMES[slot]}
 
 Rules:
-- Total narration between {config.MIN_WORDS} and {config.MAX_WORDS} words, split into 12 to 16 scenes.
+- Use 15 to 17 scenes. EVERY scene's narration must be 24 to 34 words long (count carefully).
+- The total narration MUST be at least 380 words (about 2.5 minutes when spoken). Never shorter.
 - Strong hook in the first scene, clear simple plot, a warm ending.
 - Completely child-safe: no violence, fear, politics, religion debates, or brands.
 - Do NOT repeat or closely resemble any of these previous titles:
@@ -54,6 +55,10 @@ class ModelUnavailable(Exception):
     pass
 
 
+class Overloaded(Exception):
+    pass
+
+
 def _call(prompt, model):
     r = requests.post(
         URL.format(m=model),
@@ -66,8 +71,8 @@ def _call(prompt, model):
     )
     if r.status_code in (404, 400):
         raise ModelUnavailable(f"{model}: HTTP {r.status_code} {r.text[:200]}")
-    if r.status_code == 429:
-        raise RuntimeError("rate-limited")
+    if r.status_code in (429, 500, 502, 503, 504):
+        raise Overloaded(f"{model}: HTTP {r.status_code}")
     r.raise_for_status()
     parts = r.json()["candidates"][0]["content"]["parts"]
     return "".join(p.get("text", "") for p in parts)
@@ -89,7 +94,7 @@ def _validate(story, past, strict):
         if not s.get("narration") or not s.get("image_prompt"):
             raise ValueError("empty scene field")
     words = sum(len(s["narration"].split()) for s in scenes)
-    lo, hi = (config.MIN_WORDS - 40, config.MAX_WORDS + 60) if strict else (200, 520)
+    lo, hi = (250, 620) if strict else (180, 700)
     if not lo <= words <= hi:
         raise ValueError(f"word count {words} out of range")
     if story["title"].strip() in past:
@@ -101,7 +106,8 @@ def generate_story(slot, past):
     mi = 0
     last_err = None
     attempt = 0
-    while attempt < 5:
+    overloads = 0
+    while attempt < 6:
         attempt += 1
         try:
             story = _parse(_call(_prompt(slot, past), models[mi]))
@@ -112,12 +118,22 @@ def generate_story(slot, past):
         except ModelUnavailable as e:
             last_err = e
             print(f"[brain] model unavailable -> {e}")
-            mi += 1
+            models.pop(mi)
             attempt -= 1
-            if mi >= len(models):
+            if not models:
                 raise RuntimeError(f"No Gemini model worked. Last error: {last_err}")
+            mi %= len(models)
+        except Overloaded as e:
+            last_err = e
+            overloads += 1
+            attempt -= 1
+            print(f"[brain] overloaded ({overloads}) -> {e}")
+            if overloads > 10:
+                raise RuntimeError(f"Gemini stayed overloaded. Last error: {last_err}")
+            mi = (mi + 1) % len(models)
+            time.sleep(min(10 * overloads, 45))
         except Exception as e:  # noqa: BLE001
             last_err = e
             print(f"[brain] attempt {attempt} failed: {e}")
-            time.sleep(20 * attempt if "rate" in str(e) else 3)
+            time.sleep(3)
     raise RuntimeError(f"Brain failed after retries: {last_err}")
