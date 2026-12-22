@@ -1,5 +1,6 @@
 """The 'brain': asks Gemini (free tier) to write a fresh, unique story package."""
 import json
+import os
 import re
 import time
 import requests
@@ -40,16 +41,31 @@ Rules:
 {JSON_SHAPE}"""
 
 
-def _call(prompt):
+def _models():
+    env = os.getenv("GEMINI_MODEL", "").strip()
+    out = [env] if env else []
+    for m in ("gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.1-flash-lite"):
+        if m not in out:
+            out.append(m)
+    return out
+
+
+class ModelUnavailable(Exception):
+    pass
+
+
+def _call(prompt, model):
     r = requests.post(
-        URL.format(m=config.GEMINI_MODEL),
+        URL.format(m=model),
         headers={"x-goog-api-key": config.GEMINI_API_KEY, "Content-Type": "application/json"},
         json={
             "contents": [{"parts": [{"text": prompt}]}],
-            "generationConfig": {"responseMimeType": "application/json", "temperature": 1.0},
+            "generationConfig": {"responseMimeType": "application/json"},
         },
         timeout=180,
     )
+    if r.status_code in (404, 400):
+        raise ModelUnavailable(f"{model}: HTTP {r.status_code} {r.text[:200]}")
     if r.status_code == 429:
         raise RuntimeError("rate-limited")
     r.raise_for_status()
@@ -81,14 +97,25 @@ def _validate(story, past, strict):
 
 
 def generate_story(slot, past):
+    models = _models()
+    mi = 0
     last_err = None
-    for attempt in range(1, 6):
+    attempt = 0
+    while attempt < 5:
+        attempt += 1
         try:
-            story = _parse(_call(_prompt(slot, past)))
+            story = _parse(_call(_prompt(slot, past), models[mi]))
             _validate(story, past, strict=attempt <= 3)
             words = sum(len(s["narration"].split()) for s in story["scenes"])
-            print(f"[brain] '{story['title']}' - {len(story['scenes'])} scenes, {words} words")
+            print(f"[brain] model={models[mi]} '{story['title']}' - {len(story['scenes'])} scenes, {words} words")
             return story
+        except ModelUnavailable as e:
+            last_err = e
+            print(f"[brain] model unavailable -> {e}")
+            mi += 1
+            attempt -= 1
+            if mi >= len(models):
+                raise RuntimeError(f"No Gemini model worked. Last error: {last_err}")
         except Exception as e:  # noqa: BLE001
             last_err = e
             print(f"[brain] attempt {attempt} failed: {e}")
