@@ -9,112 +9,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 W, H = config.WIDTH, config.HEIGHT
 
-# (is_character, english keywords, arabic substrings, emoji)  -- emoji chosen without variation selectors
-E = [
-    (1, ["rabbit", "bunny", "hare"], ["أرنب", "ارنب"], "🐰"),
-    (1, ["fox"], ["ثعلب"], "🦊"),
-    (1, ["bear", "teddy"], ["دب"], "🐻"),
-    (1, ["lion"], ["أسد", "اسد"], "🦁"),
-    (1, ["cat", "kitten"], ["قطة", "قط "], "🐱"),
-    (1, ["dog", "puppy"], ["كلب"], "🐶"),
-    (1, ["bird", "sparrow", "birdie"], ["عصفور", "طائر", "طير"], "🐦"),
-    (1, ["fish", "goldfish"], ["سمك"], "🐟"),
-    (1, ["elephant"], ["فيل"], "🐘"),
-    (1, ["monkey"], ["قرد"], "🐵"),
-    (1, ["turtle", "tortoise"], ["سلحفاة", "سلحفاه"], "🐢"),
-    (1, ["owl"], ["بومة"], "🦉"),
-    (1, ["duck", "duckling"], ["بطة", "بطه"], "🦆"),
-    (1, ["frog"], ["ضفدع"], "🐸"),
-    (1, ["mouse", "mice"], ["فأر", "فار "], "🐭"),
-    (1, ["pig", "piglet"], ["خنزير"], "🐷"),
-    (1, ["cow", "calf"], ["بقرة", "بقره"], "🐮"),
-    (1, ["horse", "pony"], ["حصان"], "🐴"),
-    (1, ["sheep", "lamb"], ["خروف"], "🐑"),
-    (1, ["butterfly"], ["فراشة", "فراشه"], "🦋"),
-    (1, ["bee", "bees"], ["نحلة", "نحله"], "🐝"),
-    (1, ["snail"], ["حلزون"], "🐌"),
-    (1, ["penguin"], ["بطريق"], "🐧"),
-    (1, ["giraffe"], ["زرافة"], "🦒"),
-    (1, ["tiger"], ["نمر"], "🐯"),
-    (1, ["panda"], ["باندا"], "🐼"),
-    (1, ["koala"], [], "🐨"),
-    (1, ["unicorn"], [], "🦄"),
-    (1, ["dragon"], ["تنين"], "🐉"),
-    (1, ["dinosaur"], ["ديناصور"], "🦖"),
-    (1, ["whale"], ["حوت"], "🐳"),
-    (1, ["octopus"], ["أخطبوط"], "🐙"),
-    (1, ["hedgehog"], ["قنفذ"], "🦔"),
-    (1, ["chicken", "hen", "rooster"], ["دجاجة", "ديك"], "🐔"),
-    (1, ["chick"], ["كتكوت"], "🐣"),
-    (1, ["wizard", "magician"], ["ساحر"], "🧙"),
-    (1, ["fairy"], ["جنية"], "🧚"),
-    (1, ["robot"], ["روبوت"], "🤖"),
-    (1, ["girl", "princess"], ["بنت", "فتاة", "أميرة"], "👧"),
-    (1, ["boy", "prince"], ["ولد", "فتى", "أمير "], "👦"),
-    (1, ["king"], ["ملك"], "🤴"),
-    (0, ["tree", "trees", "oak"], ["شجرة", "شجر"], "🌳"),
-    (0, ["forest", "woods", "pine"], ["غابة", "غابه"], "🌲"),
-    (0, ["flower", "flowers", "rose", "tulip"], ["زهرة", "زهور", "ورد"], "🌸"),
-    (0, ["sunflower", "garden"], ["حديقة", "حديقه", "بستان"], "🌻"),
-    (0, ["sun", "sunny", "sunshine", "sunlight"], ["شمس"], "🌞"),
-    (0, ["sunset", "sunrise"], ["غروب", "شروق"], "🌅"),
-    (0, ["moon", "night", "moonlight"], ["قمر", "ليل"], "🌙"),
-    (0, ["star", "stars"], ["نجمة", "نجوم", "نجم"], "⭐"),
-    (0, ["cloud", "clouds"], ["غيمة", "غيوم", "سحاب"], "⛅"),
-    (0, ["rain", "umbrella", "rainy"], ["مطر"], "☔"),
-    (0, ["rainbow"], ["قوس قزح"], "🌈"),
-    (0, ["snow", "snowman", "winter"], ["ثلج", "شتاء"], "⛄"),
-    (0, ["sea", "ocean", "wave", "waves", "river", "lake", "pond"], ["بحر", "نهر", "بحيرة", "بركة"], "🌊"),
-    (0, ["mountain", "hill", "hills"], ["جبل", "تلة"], "🗻"),
-    (0, ["beach", "island", "palm"], ["شاطئ", "جزيرة"], "🌴"),
-    (0, ["mushroom"], ["فطر"], "🍄"),
-    (0, ["leaf", "leaves"], ["ورقة", "أوراق"], "🍃"),
-    (0, ["fire", "campfire"], ["نار"], "🔥"),
-    (0, ["water", "drop", "drink"], ["ماء", "مياه"], "💧"),
-    (0, ["apple"], ["تفاح"], "🍎"),
-    (0, ["carrot", "carrots"], ["جزر"], "🥕"),
-    (0, ["banana"], ["موز"], "🍌"),
-    (0, ["strawberry", "strawberries"], ["فراولة"], "🍓"),
-    (0, ["watermelon"], ["بطيخ"], "🍉"),
-    (0, ["cake", "birthday"], ["كعكة", "كيك"], "🍰"),
-    (0, ["cookie", "cookies", "biscuit"], ["بسكويت"], "🍪"),
-    (0, ["honey"], ["عسل"], "🍯"),
-    (0, ["vegetable", "vegetables", "broccoli", "salad"], ["خضار", "خضروات"], "🥦"),
-    (0, ["bread"], ["خبز"], "🍞"),
-    (0, ["milk"], ["حليب"], "🥛"),
-    (0, ["grapes", "grape"], ["عنب"], "🍇"),
-    (0, ["food", "lunch", "dinner", "eat", "eating", "picnic"], ["طعام", "غداء", "أكل"], "🍽"),
-    (0, ["house", "home", "cottage"], ["بيت", "منزل"], "🏠"),
-    (0, ["castle"], ["قلعة", "قلعه"], "🏰"),
-    (0, ["school", "classroom"], ["مدرسة", "مدرسه"], "🏫"),
-    (0, ["book", "books", "reading", "story"], ["كتاب", "قصة"], "📚"),
-    (0, ["paint", "colors", "colours", "crayon", "drawing"], ["ألوان", "رسم", "لون"], "🎨"),
-    (0, ["balloon", "balloons"], ["بالون"], "🎈"),
-    (0, ["gift", "present", "surprise"], ["هدية", "هديه"], "🎁"),
-    (0, ["key"], ["مفتاح"], "🔑"),
-    (0, ["treasure", "gem", "jewel", "diamond"], ["كنز", "جوهرة"], "💎"),
-    (0, ["map", "compass", "adventure", "journey"], ["خريطة", "رحلة", "مغامرة"], "🧭"),
-    (0, ["ball", "football", "soccer"], ["كرة"], "⚽"),
-    (0, ["car"], ["سيارة"], "🚗"),
-    (0, ["train"], ["قطار"], "🚂"),
-    (0, ["boat", "ship", "sailboat"], ["قارب", "سفينة"], "⛵"),
-    (0, ["rocket", "space"], ["صاروخ", "فضاء"], "🚀"),
-    (0, ["bike", "bicycle"], ["دراجة"], "🚲"),
-    (0, ["music", "song", "sing", "singing", "dance", "dancing"], ["غناء", "أغنية", "موسيقى", "رقص"], "🎵"),
-    (0, ["kite"], ["طائرة ورقية"], "🪁"),
-    (0, ["toy", "toys", "doll"], ["لعبة", "ألعاب"], "🧸"),
-    (0, ["bed", "sleep", "sleeping", "dream", "dreams", "pillow"], ["نوم", "سرير", "حلم"], "🛌"),
-    (0, ["lantern", "lamp", "flashlight"], ["فانوس", "مصباح"], "🏮"),
-    (0, ["crown"], ["تاج"], "👑"),
-    (0, ["happy", "smile", "smiling", "laugh", "joy"], ["سعيد", "فرح", "ضحك"], "😊"),
-    (0, ["sad", "cry", "crying", "tears"], ["حزين", "بكى", "يبكي"], "😢"),
-    (0, ["wow", "amazed", "shocked"], ["دهش", "تعجب"], "😮"),
-    (0, ["friends", "friend", "friendship", "together", "hug", "sharing", "share"], ["صديق", "أصدقاء", "اصدقاء", "مشاركة"], "🤝"),
-    (0, ["love", "heart", "kindness", "kind"], ["حب", "قلب", "لطف"], "💖"),
-    (0, ["clock", "time", "late", "morning"], ["ساعة", "صباح"], "⏰"),
-    (0, ["idea", "think", "thinking"], ["فكرة", "فكر"], "💡"),
-    (0, ["tooth", "teeth", "brush"], ["أسنان", "فرشاة"], "🦷"),
-]
+from emoji_table import E
 
 PALETTES = [
     ((255, 214, 224), (255, 240, 200)),  # pink -> cream
@@ -224,4 +119,57 @@ def _background(idx, night, rnd):
     for y in range(H):
         t = y / H
         d.line([(0, y), (W, y)], fill=tuple(int(top[i] * (1 - t) + bot[i] * t) for i in range(3)) + (255,))
-    ov = Image.new("RG
+    ov = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    od = ImageDraw.Draw(ov)
+    for _ in range(6):
+        x, y, r = rnd.randint(0, W), rnd.randint(100, 1200), rnd.randint(90, 260)
+        od.ellipse([x - r, y - r, x + r, y + r], fill=(255, 255, 255, 40))
+    if night:
+        for _ in range(40):
+            x, y, r = rnd.randint(0, W), rnd.randint(0, 1100), rnd.randint(2, 6)
+            od.ellipse([x - r, y - r, x + r, y + r], fill=(255, 255, 220, 220))
+    img = Image.alpha_composite(img, ov)
+    # grass hills
+    hd = ImageDraw.Draw(img)
+    g1, g2 = ((60, 70, 120), (45, 55, 100)) if night else ((132, 204, 120), (98, 178, 98))
+    hd.ellipse([-400, 1420, 760, 2400], fill=g1 + (255,))
+    hd.ellipse([300, 1500, 1500, 2450], fill=g2 + (255,))
+    return img
+
+
+def draw_scene(hero, scene, idx, story_text):
+    rnd = random.Random(idx * 7919 + 13)
+    text = scene.get("image_prompt", "") + " " + scene.get("narration", "")
+    night = any(w in text.lower() for w in NIGHT_WORDS)
+    img = _background(idx, night, rnd)
+
+    extras = [e for e in _find(scene.get("image_prompt", ""), 8) if e != hero]
+    if len(extras) < 2:
+        extras += [e for e in _find(scene.get("narration", ""), 8) if e != hero and e not in extras]
+    sky_pool = {"🌞", "🌙", "⛅", "⭐", "🌈", "☔", "⛄", "🌅"}
+    sky = next((e for e in extras if e in sky_pool), "🌙" if night else "⛅")
+    extras = [e for e in extras if e != sky][:2]
+
+    _paste(img, sky, rnd.choice([220, 860]), 300 + rnd.randint(0, 80), 230, shadow=False)
+    hx = 540 + rnd.randint(-40, 40)
+    _paste(img, hero, hx, 880, 600)
+    spots = [(230, 1230), (850, 1230)]
+    rnd.shuffle(spots)
+    for e, (x, y) in zip(extras, spots):
+        _paste(img, e, x, y, 290)
+    return img.convert("RGB")
+
+
+def make_images(story, out_dir):
+    heroes = _find(story.get("style_prefix", ""), 1, chars_only=True) \
+        or _find(" ".join(s.get("image_prompt", "") for s in story["scenes"]), 1, chars_only=True) \
+        or ["⭐"]
+    hero = heroes[0]
+    print(f"[images] hero={hero} emoji font={'yes' if _emoji_font() else 'NO (using smiley fallback)'}")
+    paths = []
+    for i, scene in enumerate(story["scenes"]):
+        img = draw_scene(hero, scene, i, "")
+        p = out_dir / f"scene_{i:02d}.jpg"
+        img.save(p, quality=92)
+        paths.append(p)
+    return paths
